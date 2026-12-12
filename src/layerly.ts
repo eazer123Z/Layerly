@@ -10,7 +10,7 @@ export function contains(r: Rect, x: number, y: number) {
 export function hit(stack: readonly Layer[], x: number, y: number) {
   return stack.find(l => l.visible && !l.through && contains(l,x,y))?.id ?? null;
 }
-export function reorder(stack: readonly Layer[], id: string, step: -1|1): Layer[] {
+export function reorder<T extends Layer>(stack: readonly T[], id: string, step: -1|1): T[] {
   const q = [...stack], i = q.findIndex(l => l.id === id);
   if (i >= 0 && i + step >= 0 && i + step < q.length) {
     [q[i], q[i + step]] = [q[i + step], q[i]];
@@ -38,7 +38,7 @@ export function compare(a:Frame, b:Frame, allowed:Rect, threshold=16) {
   for(let i=0;i<mask.length;i++) {
     const p=i*4;
     if (a.rgba[p+3]!==255||b.rgba[p+3]!==255) throw Error("Ratakan latar terlebih dahulu");
-    const delta=Math.max(...[0,1,2].map(k=>Math.abs(a.rgba[p+k]-b.rgba[p+k])));
+    const delta=Math.max(Math.abs(a.rgba[p]-b.rgba[p]),Math.abs(a.rgba[p+1]-b.rgba[p+1]),Math.abs(a.rgba[p+2]-b.rgba[p+2]));
     if(delta<=threshold)continue;
     if(contains(allowed,i%w,Math.floor(i/w))) {mask[i]=1;inside++}
     else {mask[i]=2;outside++}
