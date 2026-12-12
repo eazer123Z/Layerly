@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Layerly",
+  "version": "0.1.0",
+  "identifier": "io.github.eazer123z.layerly",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      { "label": "main", "title": "Layerly", "width": 1080, "height": 730, "minWidth": 380, "minHeight": 480, "center": true, "dragDropEnabled": false, "backgroundColor": "#fafafe" }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'",
+      "capabilities": [
+        { "identifier":"desktop", "windows":["main","pin-*"], "permissions":["core:event:default","core:window:allow-start-dragging","core:window:allow-start-resize-dragging","core:window:allow-minimize"] }
+      ]
+    }
+  },
+  "bundle": {
+    "active": true, "targets": ["nsis"],
+    "icon": ["icons/128x128.png","icons/icon.ico"],
+    "windows": { "nsis": { "installMode":"currentUser" } }
+  }
+}
