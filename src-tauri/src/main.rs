@@ -62,6 +62,7 @@ struct Session {
     surface: Surface,
     pins: Vec<Pin>,
     ready: HashSet<String>,
+    dirty: bool,
     shortcut: bool,
 }
 type Desktop = Mutex<Session>;
@@ -71,6 +72,48 @@ fn panel(window: &WebviewWindow) -> ResultOf<()> {
     } else {
         Ok(())
     }
+}
+
+#[tauri::command]
+fn mark_dirty(app: AppHandle, window: WebviewWindow, dirty: bool) -> ResultOf<()> {
+    panel(&window)?;
+    app.state::<Desktop>().lock().unwrap().dirty = dirty;
+    Ok(())
+}
+
+fn request_exit(app: &AppHandle) {
+    let ask = {
+        let state = app.state::<Desktop>();
+        let state = state.lock().unwrap();
+        state.dirty || !state.pins.is_empty()
+    };
+    if ask {
+        restore(app);
+        let mut dialog=rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Warning)
+            .set_title("Keluar dari Layerly?")
+            .set_description("Perubahan yang belum disimpan akan hilang. Pilih No untuk kembali dan simpan dengan Ctrl+S. Tetap keluar?")
+            .set_buttons(rfd::MessageButtons::YesNo);
+        if let Some(main) = app.get_webview_window("main") {
+            dialog = dialog.set_parent(&main);
+        }
+        if dialog.show() != rfd::MessageDialogResult::Yes {
+            return;
+        }
+    }
+    app.exit(0);
+}
+
+#[tauri::command]
+fn copy_swatch(window: WebviewWindow, color: String) -> ResultOf<()> {
+    if !window.label().starts_with("pin-")
+        || color.len() != 7
+        || !color.starts_with('#')
+        || !color[1..].bytes().all(|c| c.is_ascii_hexdigit())
+    {
+        return Err("Kode warna tidak valid".into());
+    }
+    clipboard_win::set_clipboard_string(&color).map_err(err)
 }
 
 fn smoke() -> bool {
@@ -328,7 +371,7 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => restore(app),
-                    "quit" => app.exit(0),
+                    "quit" => request_exit(app),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
@@ -358,7 +401,8 @@ fn main() {
         .on_window_event(|w, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if w.label() == "main" {
-                    w.app_handle().exit(0);
+                    api.prevent_close();
+                    request_exit(w.app_handle());
                 } else {
                     api.prevent_close();
                     restore(w.app_handle());
@@ -368,6 +412,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             screen,
             present,
+            copy_swatch,
+            mark_dirty,
             edit,
             pin_content,
             save_file,
